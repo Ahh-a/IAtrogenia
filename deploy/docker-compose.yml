@@ -1,0 +1,58 @@
+# Produção: API + WAHA + Caddy (HTTPS automático). Na pasta deploy/, com o .env preenchido:
+#   docker compose up -d --build
+services:
+  api:
+    build: ../backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PUBLIC_BASE_URL: https://${API_DOMAIN:?defina no .env}
+      CORS_ORIGINS: ${FRONTEND_ORIGIN:?defina no .env}
+      ALLOWED_HOSTS: ${API_DOMAIN},api
+      ACCESS_PASSWORD: ${ACCESS_PASSWORD:?defina no .env}
+      SECRET_KEY: ${SECRET_KEY:?defina no .env}
+      ENABLE_DOCS: "false"
+      WAHA_ENABLED: "true"
+      WAHA_URL: http://waha:3000
+    volumes:
+      - api_data:/var/lib/conecta
+
+  waha:
+    image: devlikeapro/waha:latest
+    restart: unless-stopped
+    environment:
+      WAHA_API_KEY: ${WAHA_API_KEY:?defina no .env}
+      WAHA_DASHBOARD_USERNAME: admin
+      WAHA_DASHBOARD_PASSWORD: ${WAHA_DASHBOARD_PASSWORD:?defina no .env}
+      WHATSAPP_SWAGGER_ENABLED: "false"
+      WHATSAPP_HOOK_URL: http://api:8000/webhooks/waha
+      WHATSAPP_HOOK_EVENTS: message
+      WHATSAPP_HOOK_HMAC_KEY: ${WAHA_HMAC_KEY:?defina no .env}
+      WAHA_BASE_URL: http://waha:3000
+      WAHA_EVENTS_DOWNLOAD_MEDIA_MIMETYPES: image/jpeg,image/png,image/webp,application/pdf
+    # painel só pela máquina (túnel SSH); nunca exposto na internet
+    ports:
+      - "127.0.0.1:3001:3000"
+    volumes:
+      - waha_sessions:/app/.sessions
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      API_DOMAIN: ${API_DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+
+volumes:
+  api_data:
+  waha_sessions:
+  caddy_data:
+  caddy_config:

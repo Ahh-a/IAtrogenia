@@ -1,0 +1,80 @@
+[
+  {
+    "id": "dona-maria",
+    "nomeFicticio": "Maria Aparecida da Silva (Sintético)",
+    "perfilSocial": "Aposentada · mora sozinha na periferia · dificuldade de locomoção até a UBS",
+    "iniciais": "MA",
+    "cpfMascarado": "***.482.***-10",
+    "unidade": "CSF Modelo (Fictício) — Goiânia/GO",
+    "consentimento": "accepted",
+    "clinical": {
+      "idade": 68, "sexo": "F", "has": true, "dm": true, "tempoHasAnos": 20, "tempoDmAnos": 14,
+      "pas": 158, "pad": 96, "imc": 29.4, "hba1c": 8.6, "dataHba1c": "2026-10-18", "dataPa": "2026-08-04",
+      "tabagista": "nao",
+      "comorbidadesExtras": ["Osteoartrite de joelho", "Sem CID de DRC registrado no PEC"],
+      "usoAine": "Ibuprofeno (por conta própria)"
+    },
+    "creatininaHistorica": {"valorMgDl": 1.5, "data": "2026-02-04"},
+    "medicamentos": ["Losartana 50 mg 12/12h", "Hidroclorotiazida 25 mg 1x/dia", "Metformina 850 mg 3x/dia", "Sinvastatina 20 mg à noite"],
+    "queixaPrincipal": "Pede renovação de receita, relata dor no joelho com uso de ibuprofeno e enviou exame não avaliado.",
+    "exame": {
+      "id": "ex-maria-001", "nomeArquivo": "laudo_dona_maria_ficticio.jpg", "imageUrl": "/laudo-dona-maria.jpg",
+      "dataExame": "2026-10-18", "creatininaExtraida": 1.9, "ureiaMgDl": 74, "potassioMEqL": 5.3,
+      "glicemiaJejumMgDl": 188, "hba1cPct": 8.6, "laboratorioFicticio": "Laboratório Escola Fictício",
+      "ubsSolicitante": "CSF Modelo (fictício) — Goiânia/GO", "fonteExtracao": "dado pré-carregado"
+    },
+    "mensagens": [
+      {"id": "m1", "sender": "assistant", "timestamp": "09:12", "viaChannel": "whatsapp_waha",
+       "text": "Olá, Dona Maria! Sou o canal digital do CSF Modelo. Como posso ajudar a organizar seu atendimento hoje?"},
+      {"id": "m2", "sender": "patient", "timestamp": "09:14", "viaChannel": "whatsapp_waha",
+       "attachmentName": "laudo_dona_maria_ficticio.jpg", "attachmentImageUrl": "/laudo-dona-maria.jpg",
+       "text": "Oi, boa tarde. Meu remédio de pressão e de diabetes tá acabando e eu tô com dor no joelho, difícil ir aí no posto. Tem como renovar a receita? Tô tomando um ibuprofeno que a vizinha deu. E peguei esse exame de sangue no posto mês passado, não consegui mostrar pro doutor ainda."},
+      {"id": "m3", "sender": "assistant", "timestamp": "09:15", "viaChannel": "whatsapp_waha",
+       "text": "Recebi sua mensagem e a foto do seu exame. A equipe de saúde vai conferir o resultado antes da teleconsulta."}
+    ]
+  },
+  {
+    "id": "seu-joao",
+    "nomeFicticio": "João Batista Ferreira (Sintético)",
+    "perfilSocial": "Motorista de aplicativo · trabalha em horário comercial · dificuldade para ir à UBS",
+    "iniciais": "JB",
+    "cpfMascarado": "***.913.***-44",
+    "unidade": "CSF Modelo (Fictício) — Goiânia/GO",
+    "consentimento": "accepted",
+    "clinical": {
+      "idade": 59, "sexo": "M", "has": true, "dm": true, "tempoHasAnos": 11, "tempoDmAnos": 6,
+      "pas": 154, "pad": 94, "imc": 31.2, "dataPa": "2025-09-04", "tabagista": "leve",
+      "comorbidadesExtras": ["Obesidade grau I", "Tabagista"]
+    },
+    "creatininaHistorica": {"valorMgDl": 1.0, "data": "2025-02-04"},
+    "medicamentos": ["Losartana 50 mg 12/12h", "Metformina 850 mg 2x/dia"],
+    "queixaPrincipal": "Pede renovação de receita, sem sintomas; sem creatinina há mais de 12 meses.",
+    "mensagens": [
+      {"id": "j1", "sender": "assistant", "timestamp": "09:30", "viaChannel": "whatsapp_waha",
+       "text": "Olá, Seu João! Como o canal da UBS pode ajudar o senhor hoje?"},
+      {"id": "j2", "sender": "patient", "timestamp": "09:32", "viaChannel": "whatsapp_waha",
+       "text": "Boa tarde, trabalho o dia todo dirigindo e não dá pra ir no posto. Só queria renovar a receita do meu remédio de pressão e diabetes, não tô sentindo nada não."},
+      {"id": "j3", "sender": "assistant", "timestamp": "09:33", "viaChannel": "whatsapp_waha",
+       "text": "Entendi. Como faz tempo desde seus últimos exames, organizei seu caso para a equipe avaliar antes da renovação."}
+    ]
+  },
+  {
+    "id": "caso-urgencia",
+    "nomeFicticio": "Carlos Eduardo Mendes (Sintético)",
+    "perfilSocial": "63 anos · uso irregular de medicações · cenário de consentimento + sinal de alarme",
+    "iniciais": "CE",
+    "cpfMascarado": "***.204.***-88",
+    "unidade": "CSF Modelo (Fictício) — Goiânia/GO",
+    "consentimento": "pending",
+    "clinical": {
+      "idade": 63, "sexo": "M", "has": true, "dm": false, "tempoHasAnos": 15,
+      "pas": 168, "pad": 100, "imc": 28.9, "tabagista": "ex-tabagista",
+      "comorbidadesExtras": ["Dislipidemia", "Uso irregular de medicações"]
+    },
+    "medicamentos": ["Enalapril 10 mg (uso irregular)", "Sinvastatina 20 mg"],
+    "mensagens": [
+      {"id": "u1", "sender": "assistant", "timestamp": "09:45", "viaChannel": "web",
+       "text": "Olá, Carlos! Assim que aceitar o termo de consentimento, pode me contar o que está sentindo hoje."}
+    ]
+  }
+]
