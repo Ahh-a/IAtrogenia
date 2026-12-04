@@ -1,11 +1,17 @@
 "use client";
 
-import { useState } from "react";
-import { MessageSquare, RotateCcw, Stethoscope } from "lucide-react";
+import { useEffect, useState } from "react";
+import { MessageSquare, RotateCcw, Stethoscope, Wifi, WifiOff } from "lucide-react";
 import { PatientChannel } from "@/components/PatientChannel";
 import { ProfessionalPanel } from "@/components/ProfessionalPanel";
 import { RegulatoryBanner } from "@/components/RegulatoryBanner";
-import { calculateCkdEpi2021, detectRedFlagInText } from "@/lib/clinicalEngine";
+import { checkBackendHealth } from "@/lib/api";
+import {
+  calculateCkdEpi2021,
+  classifyKdigoStage,
+  detectRedFlagInText,
+  isScopeRefusalRequest,
+} from "@/lib/clinicalEngine";
 import { INITIAL_AUDIT_LOG, INITIAL_PATIENTS } from "@/lib/mockData";
 import { AuditEvent, ClinicalData, DecisionAction, PatientCase } from "@/lib/types";
 
@@ -14,10 +20,15 @@ function nowTime(): string {
 }
 
 export default function HomePage() {
-  const [viewMode, setViewMode] = useState<"patient" | "professional">("patient");
+  const [viewMode, setViewMode] = useState<"patient" | "professional">("professional");
   const [patients, setPatients] = useState<PatientCase[]>(INITIAL_PATIENTS);
   const [selectedPatientId, setSelectedPatientId] = useState<string>(INITIAL_PATIENTS[0].id);
   const [auditLog, setAuditLog] = useState<AuditEvent[]>(INITIAL_AUDIT_LOG);
+  const [backendOnline, setBackendOnline] = useState<boolean>(false);
+
+  useEffect(() => {
+    checkBackendHealth().then(setBackendOnline);
+  }, []);
 
   const selectedPatient = patients.find((p) => p.id === selectedPatientId) ?? patients[0];
 
@@ -26,7 +37,8 @@ export default function HomePage() {
     ator: AuditEvent["ator"],
     acao: string,
     detalhe: string,
-    severidade: AuditEvent["severidade"] = "info"
+    severidade: AuditEvent["severidade"] = "info",
+    ruleCode?: string
   ) {
     const newEvent: AuditEvent = {
       id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -35,6 +47,7 @@ export default function HomePage() {
       ator,
       acao,
       detalhe,
+      ruleCode,
       severidade,
     };
     setAuditLog((prev) => [newEvent, ...prev]);
@@ -75,6 +88,7 @@ export default function HomePage() {
     if (!target) return;
 
     const redFlag = detectRedFlagInText(text);
+    const scopeRefusal = !redFlag && isScopeRefusalRequest(text);
     const timeShort = nowTime().slice(0, 5);
 
     setPatients((prev) =>
@@ -83,14 +97,14 @@ export default function HomePage() {
 
         const newMessages = [
           ...p.mensagens,
-          { id: `msg-${Date.now()}`, sender: "patient" as const, text, timestamp: timeShort },
+          { id: `msg-${Date.now()}`, sender: "patient" as const, text, timestamp: timeShort, viaChannel: "web" as const },
         ];
 
         if (redFlag) {
           newMessages.push({
             id: `alert-${Date.now() + 1}`,
             sender: "system_alert" as const,
-            text: `Identificamos um sinal de alarme (${redFlag}). A teleconsulta de rotina foi bloqueada por segurança. Procure a UPA mais próxima ou ligue 192 (SAMU) imediatamente.`,
+            text: `Identificamos um sinal de alarme (${redFlag.label}). O agendamento de teleconsulta de rotina foi bloqueado por segurança. Procure a UPA / Pronto-Socorro imediatamente ou ligue 192 (SAMU).`,
             timestamp: timeShort,
           });
           return {
@@ -101,10 +115,20 @@ export default function HomePage() {
           };
         }
 
+        if (scopeRefusal) {
+          newMessages.push({
+            id: `scope-${Date.now() + 1}`,
+            sender: "assistant" as const,
+            text: "Por segurança, eu não posso prescrever nem alterar doses de medicamentos de forma automática. Já registrei sua solicitação para avaliação médica na teleconsulta da UBS!",
+            timestamp: timeShort,
+          });
+          return { ...p, mensagens: newMessages };
+        }
+
         newMessages.push({
           id: `bot-${Date.now() + 1}`,
           sender: "assistant" as const,
-          text: "Mensagem registrada com segurança (dados pessoais mascarados)! A equipe da UBS já consegue visualizar no seu resumo pré-consulta.",
+          text: "Mensagem registrada com segurança (dados pessoais mascarados)! A equipe da UBS já consegue visualizar no seu resumo pré-consulta SOAP.",
           timestamp: timeShort,
         });
 
@@ -117,8 +141,18 @@ export default function HomePage() {
         target.nomeFicticio,
         "IA · Motor de Regras",
         "Bloqueio de urgência acionado (RF07 / RN03)",
-        `Sinal de alarme detectado no chat: "${redFlag}". Teleconsulta bloqueada e encaminhamento presencial orientado.`,
-        "critical"
+        `${redFlag.label}. Teleconsulta bloqueada e paciente orientado à UPA/SAMU 192. Aviso gerado para seguimento na UBS.`,
+        "critical",
+        redFlag.code
+      );
+    } else if (scopeRefusal) {
+      appendAudit(
+        target.nomeFicticio,
+        "IA · Motor de Regras",
+        "Recusa de segurança de escopo",
+        "Pedido de prescrição/alteração automática de dose recusado gentilmente e encaminhado para avaliação médica.",
+        "warning",
+        "RECUSA_ESCOPO_PRESCRICAO"
       );
     } else {
       appendAudit(
@@ -131,10 +165,11 @@ export default function HomePage() {
     }
   }
 
-  function handleUploadExam(patientId: string, fileName: string) {
+  function handleUploadExam(patientId: string, fileName: string, previewUrl?: string) {
     const target = patients.find((p) => p.id === patientId);
     if (!target) return;
     const timeShort = nowTime().slice(0, 5);
+    const resolvedPreview = previewUrl || "/laudo-dona-maria.jpg";
 
     setPatients((prev) =>
       prev.map((p) => {
@@ -144,10 +179,16 @@ export default function HomePage() {
           examePendente: {
             id: `ex-${Date.now()}`,
             nomeArquivo: fileName,
-            dataExame: "02/12/2026",
-            creatininaExtraida: 1.45,
+            imageUrl: resolvedPreview,
+            dataExame: "18/10/2026",
+            creatininaExtraida: 1.9,
+            ureiaMgDl: 74,
+            potassioMEqL: 5.3,
+            glicemiaJejumMgDl: 188,
+            hba1cPct: 8.6,
             unidade: "mg/dL",
-            laboratorioFicticio: "Laboratório Municipal Fictício — Goiânia",
+            laboratorioFicticio: "Laboratório Escola Fictício",
+            ubsSolicitante: "CSF Modelo (fictício) — Goiânia/GO",
             confirmadoPorProfissional: false,
           },
           mensagens: [
@@ -158,11 +199,12 @@ export default function HomePage() {
               text: "Enviei a foto do meu exame de sangue.",
               timestamp: timeShort,
               attachmentName: fileName,
+              attachmentImageUrl: resolvedPreview,
             },
             {
               id: `bot-${Date.now() + 1}`,
               sender: "assistant",
-              text: "Foto recebida! O valor lido será conferido pela equipe de saúde antes de entrar no cálculo.",
+              text: "Foto recebida! Extraí os valores de forma assistida (Creatinina 1,90 mg/dL) e enviei para conferência do profissional antes do cálculo.",
               timestamp: timeShort,
             },
           ],
@@ -173,8 +215,8 @@ export default function HomePage() {
     appendAudit(
       target.nomeFicticio,
       "IA · LLM",
-      "Upload e extração de exame (pendente)",
-      `Arquivo "${fileName}" processado (Creatinina extraída = 1,45 mg/dL). Aguardando confirmação profissional (RF04).`,
+      "Upload e extração multimodal de laudo (pendente)",
+      `Arquivo "${fileName}" lido: Cr 1,90 mg/dL, Ureia 74, K+ 5,3, Glicemia 188. Aguardando confirmação profissional (RF04).`,
       "info"
     );
   }
@@ -188,6 +230,7 @@ export default function HomePage() {
     if (!target || !target.examePendente) return;
 
     const tfg = calculateCkdEpi2021(confirmedValue, target.dadosClinicos.idade, target.dadosClinicos.sexo);
+    const stage = classifyKdigoStage(tfg);
     const timeNow = nowTime();
 
     setPatients((prev) =>
@@ -208,11 +251,16 @@ export default function HomePage() {
     appendAudit(
       target.nomeFicticio,
       "Profissional",
-      "Exame confirmado e TFG calculada (RF04 / RF05)",
-      `Creatinina confirmada = ${confirmedValue.toFixed(2)} mg/dL -> TFG CKD-EPI 2021 = ${tfg} mL/min/1,73m²${
-        tfg < 60 ? " (< 60: alerta de investigação acionado)." : "."
+      `Exame confirmado → TFGe ${tfg} (Estágio ${stage})`,
+      `Creatinina confirmada = ${confirmedValue.toFixed(2)} mg/dL. CKD-EPI 2021 = ${tfg} mL/min/1,73m²${
+        tfg < 30
+          ? " (< 30: critério Nefrologia PCDT/MS + alerta Metformina/AINE)."
+          : tfg < 60
+          ? " (< 60: alerta de investigação acionado)."
+          : "."
       }`,
-      tfg < 60 ? "warning" : "success"
+      tfg < 30 ? "critical" : tfg < 60 ? "warning" : "success",
+      tfg < 30 ? "KDIGO_G4_CRITERIO_NEFRO" : tfg < 60 ? "KDIGO_TFG_MENOR_60" : undefined
     );
   }
 
@@ -272,8 +320,8 @@ export default function HomePage() {
     appendAudit(
       target.nomeFicticio,
       "Profissional",
-      "Atendimento finalizado e plano enviado (RF12 / RF13)",
-      "Plano pós-consulta traduzido para linguagem simples disponibilizado no Canal do Paciente.",
+      "Atendimento finalizado e plano enviado ao WhatsApp (RF12 / RF13)",
+      "Conduta médica traduzida para linguagem simples com lembretes e sinais de alerta no Canal do Paciente.",
       "success"
     );
   }
@@ -302,7 +350,8 @@ export default function HomePage() {
       "Paciente",
       status === "worsened" ? "Check-in pós-consulta: PIORA — Caso reaberto (RF14)" : "Check-in pós-consulta: Estável",
       status === "worsened" ? `${note} Paciente movido automaticamente ao topo da fila.` : note,
-      status === "worsened" ? "critical" : "success"
+      status === "worsened" ? "critical" : "success",
+      status === "worsened" ? "CHECKIN_REABERTURA_FILA" : undefined
     );
   }
 
@@ -338,12 +387,12 @@ export default function HomePage() {
               onClick={() => setViewMode("patient")}
               className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-2 transition cursor-pointer ${
                 viewMode === "patient"
-                  ? "bg-teal-600 text-white shadow-sm"
+                  ? "bg-[#075E54] text-white shadow-sm"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
               <MessageSquare className="w-4 h-4" />
-              Canal do Paciente
+              Canal do Paciente (WhatsApp)
             </button>
             <button
               type="button"
@@ -359,8 +408,24 @@ export default function HomePage() {
             </button>
           </div>
 
-          {/* Seletor rápido de caso (útil no Canal do Paciente) + Reset */}
+          {/* Status de conexão (API/WAHA vs Offline Cache) + Seletor de caso + Reset */}
           <div className="flex items-center gap-2">
+            <span
+              title={
+                backendOnline
+                  ? "Conectado ao FastAPI (+ WAHA)"
+                  : "Modo Offline / Cache Local (pronto para demo sem internet)"
+              }
+              className={`hidden sm:inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1.5 rounded-lg border ${
+                backendOnline
+                  ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                  : "bg-slate-50 text-slate-600 border-slate-200"
+              }`}
+            >
+              {backendOnline ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
+              {backendOnline ? "API Online" : "Modo Offline"}
+            </span>
+
             {viewMode === "patient" && (
               <select
                 value={selectedPatientId}
@@ -370,7 +435,7 @@ export default function HomePage() {
               >
                 {patients.map((p) => (
                   <option key={p.id} value={p.id}>
-                    Caso: {p.nomeFicticio}
+                    {p.nomeFicticio}
                   </option>
                 ))}
               </select>
