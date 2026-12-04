@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   Camera,
@@ -17,19 +17,17 @@ import { PatientCase } from "@/lib/types";
 
 interface PatientChannelProps {
   patient: PatientCase;
-  onAcceptConsent: (patientId: string) => void;
-  onDeclineConsent: (patientId: string) => void;
-  onResetConsent: (patientId: string) => void;
-  onSendMessage: (patientId: string, text: string) => void;
-  onUploadExam: (patientId: string, fileName: string, previewUrl?: string) => void;
-  onCheckInResponse: (patientId: string, status: "stable" | "worsened", note: string) => void;
+  busy: boolean;
+  onConsent: (patientId: string, accept: boolean | null) => Promise<boolean>;
+  onSendMessage: (patientId: string, text: string) => Promise<boolean>;
+  onUploadExam: (patientId: string, file: File) => Promise<boolean>;
+  onCheckInResponse: (patientId: string, status: "stable" | "worsened", note: string) => Promise<boolean>;
 }
 
 export function PatientChannel({
   patient,
-  onAcceptConsent,
-  onDeclineConsent,
-  onResetConsent,
+  busy,
+  onConsent,
   onSendMessage,
   onUploadExam,
   onCheckInResponse,
@@ -42,60 +40,68 @@ export function PatientChannel({
 
   const canAccept = checkAi && checkTeam && checkReminders;
 
-  function handleSubmit(e: React.FormEvent) {
+  const historyRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    historyRef.current?.scrollTo({ top: historyRef.current.scrollHeight });
+  }, [patient.mensagens.length, patient.planoPosConsulta.enviado]);
+
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!inputText.trim()) return;
-    onSendMessage(patient.id, inputText.trim());
-    setInputText("");
+    const text = inputText.trim();
+    if (!text || busy) return;
+    if (await onSendMessage(patient.id, text)) setInputText("");
   }
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
-    if (file) {
-      const objectUrl = URL.createObjectURL(file);
-      onUploadExam(patient.id, file.name, objectUrl);
-    }
+    e.target.value = ""; // permite escolher o mesmo arquivo de novo
+    if (file) onUploadExam(patient.id, file);
+  }
+
+  async function sendDemoPhoto() {
+    const blob = await (await fetch("/laudo-dona-maria.jpg")).blob();
+    onUploadExam(patient.id, new File([blob], "laudo_dona_maria_ficticio.jpg", { type: "image/jpeg" }));
   }
 
   return (
-    <div className="max-w-lg mx-auto my-5 px-3">
-      <div className="bg-white rounded-3xl shadow-xl border border-slate-200 overflow-hidden flex flex-col min-h-[690px]">
+    <div className="max-w-md mx-auto my-6 px-3">
+      <div className="bg-white rounded-[2rem] shadow-2xl ring-8 ring-ink overflow-hidden flex flex-col h-[740px]">
         {/* Cabeçalho estilo WhatsApp da UBS */}
-        <div className="bg-[#075E54] text-white px-5 py-3.5 flex items-center justify-between">
+        <div className="bg-[#008069] text-white px-4 pt-5 pb-3 flex items-center justify-between gap-2">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-full bg-emerald-500/30 border border-emerald-300/50 flex items-center justify-center font-bold text-sm">
+            <div className="w-10 h-10 rounded-full bg-white text-[#008069] flex items-center justify-center font-bold text-xs">
               UBS
             </div>
             <div>
-              <h2 className="font-semibold text-sm sm:text-base leading-tight">Conecta APS · Canal do Paciente</h2>
-              <p className="text-[11px] text-emerald-100">{patient.unidade} · Espelho WhatsApp</p>
+              <h2 className="font-semibold text-sm leading-tight">UBS · AcolheZap</h2>
+              <p className="text-[11px] text-white/75 leading-tight">{patient.unidade}</p>
             </div>
           </div>
-          <span className="text-[11px] bg-black/20 px-2.5 py-1 rounded-full border border-white/20">
+          <span className="text-[10px] bg-black/15 px-2 py-1 rounded-full shrink-0">
             {patient.iniciais} · {patient.cpfMascarado}
           </span>
         </div>
 
         {/* RF01: Tela de Consentimento LGPD bloqueante */}
         {patient.consentimento === "pending" && (
-          <div className="p-6 flex-1 flex flex-col justify-center gap-5 bg-slate-50">
-            <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
-              <div className="flex items-center gap-2.5 text-teal-800">
+          <div className="p-5 flex-1 flex flex-col justify-center gap-5 bg-[#efeae2]">
+            <div className="bg-white rounded-2xl p-5 shadow-sm space-y-4">
+              <div className="flex items-center gap-2.5 text-[#008069]">
                 <ShieldCheck className="w-6 h-6 shrink-0" />
-                <h3 className="font-bold text-lg">Antes de começar, precisamos do seu aceite</h3>
+                <h3 className="font-semibold text-lg text-ink">Antes de começar, precisamos do seu aceite</h3>
               </div>
-              <p className="text-sm text-slate-600 leading-relaxed">
+              <p className="text-sm text-muted leading-relaxed">
                 Olá, <strong>{patient.nomeFicticio}</strong>. Para organizar seu atendimento na UBS com segurança
                 (LGPD), confirme os pontos abaixo:
               </p>
 
               <div className="space-y-3 text-sm text-slate-700">
-                <label className="flex items-start gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+                <label className="flex items-start gap-3 p-3 rounded-xl bg-canvas/70 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={checkAi}
                     onChange={(e) => setCheckAi(e.target.checked)}
-                    className="mt-0.5 w-5 h-5 accent-teal-600"
+                    className="mt-0.5 w-5 h-5 accent-[#008069]"
                   />
                   <span>
                     Autorizo o uso de <strong>IA assistiva</strong> para organizar minhas mensagens e exames (sem
@@ -103,12 +109,12 @@ export function PatientChannel({
                   </span>
                 </label>
 
-                <label className="flex items-start gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+                <label className="flex items-start gap-3 p-3 rounded-xl bg-canvas/70 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={checkTeam}
                     onChange={(e) => setCheckTeam(e.target.checked)}
-                    className="mt-0.5 w-5 h-5 accent-teal-600"
+                    className="mt-0.5 w-5 h-5 accent-[#008069]"
                   />
                   <span>
                     Autorizo o <strong>compartilhamento</strong> destas informações com a equipe da minha UBS para
@@ -116,12 +122,12 @@ export function PatientChannel({
                   </span>
                 </label>
 
-                <label className="flex items-start gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+                <label className="flex items-start gap-3 p-3 rounded-xl bg-canvas/70 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={checkReminders}
                     onChange={(e) => setCheckReminders(e.target.checked)}
-                    className="mt-0.5 w-5 h-5 accent-teal-600"
+                    className="mt-0.5 w-5 h-5 accent-[#008069]"
                   />
                   <span>
                     Aceito receber <strong>orientações e lembretes pós-consulta</strong> por este canal.
@@ -132,16 +138,16 @@ export function PatientChannel({
               <div className="flex flex-col gap-2.5 pt-2">
                 <button
                   type="button"
-                  disabled={!canAccept}
-                  onClick={() => onAcceptConsent(patient.id)}
-                  className="w-full py-3.5 rounded-xl bg-[#075E54] hover:bg-teal-800 disabled:bg-slate-300 text-white font-semibold text-base transition cursor-pointer disabled:cursor-not-allowed"
+                  disabled={!canAccept || busy}
+                  onClick={() => onConsent(patient.id, true)}
+                  className="w-full py-3.5 rounded-full bg-[#008069] hover:bg-[#006e5a] disabled:bg-slate-300 text-white font-semibold text-base transition cursor-pointer disabled:cursor-not-allowed"
                 >
                   Aceitar e continuar
                 </button>
                 <button
                   type="button"
-                  onClick={() => onDeclineConsent(patient.id)}
-                  className="w-full py-3 rounded-xl bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 font-medium text-sm transition cursor-pointer"
+                  onClick={() => onConsent(patient.id, false)}
+                  className="w-full py-3 rounded-full bg-white hover:bg-red-50 text-red-700 border border-red-200 font-medium text-sm transition cursor-pointer"
                 >
                   Recusar consentimento
                 </button>
@@ -152,7 +158,7 @@ export function PatientChannel({
 
         {/* Fluxo bloqueado caso paciente recuse consentimento */}
         {patient.consentimento === "declined" && (
-          <div className="p-6 flex-1 flex flex-col justify-center items-center text-center gap-4 bg-slate-50">
+          <div className="p-6 flex-1 flex flex-col justify-center items-center text-center gap-4 bg-[#efeae2]">
             <div className="w-14 h-14 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center">
               <Lock className="w-7 h-7" />
             </div>
@@ -163,8 +169,8 @@ export function PatientChannel({
             </p>
             <button
               type="button"
-              onClick={() => onResetConsent(patient.id)}
-              className="mt-2 px-5 py-2.5 rounded-xl bg-[#075E54] hover:bg-teal-800 text-white text-sm font-semibold cursor-pointer"
+              onClick={() => onConsent(patient.id, null)}
+              className="mt-2 px-5 py-2.5 rounded-full bg-[#008069] hover:bg-[#006e5a] text-white text-sm font-semibold cursor-pointer"
             >
               Revisar termo de consentimento
             </button>
@@ -176,13 +182,13 @@ export function PatientChannel({
           <>
             {/* Alerta vermelho bloqueante se houver sinal de alarme (RF07 / RN03) */}
             {patient.redFlagDetectado && (
-              <div className="bg-rose-600 text-white px-5 py-4 flex items-start gap-3">
+              <div className="bg-red-600 text-white px-4 py-3.5 flex items-start gap-3">
                 <AlertTriangle className="w-6 h-6 shrink-0 mt-0.5" />
                 <div className="text-sm space-y-1">
                   <p className="font-bold uppercase tracking-wide">
                     Sinal de alarme ({patient.redFlagDetectado.categoria}): {patient.redFlagDetectado.label}
                   </p>
-                  <p className="text-rose-100 leading-snug">
+                  <p className="text-red-50 leading-snug">
                     Agendamento de teleconsulta <strong>bloqueado por segurança</strong>. Procure imediatamente a{" "}
                     <strong>UPA / Pronto-Socorro</strong> ou acione o <strong>SAMU 192</strong>.
                   </p>
@@ -191,7 +197,7 @@ export function PatientChannel({
             )}
 
             {/* Histórico de mensagens */}
-            <div className="flex-1 p-4 space-y-3 overflow-y-auto bg-[#efeae2] max-h-[430px]">
+            <div ref={historyRef} className="flex-1 min-h-0 p-4 space-y-2.5 overflow-y-auto bg-[#efeae2]">
               {patient.mensagens.map((msg) => {
                 const isPatient = msg.sender === "patient";
                 const isAlert = msg.sender === "system_alert";
@@ -200,7 +206,7 @@ export function PatientChannel({
                   return (
                     <div
                       key={msg.id}
-                      className="bg-rose-50 border-2 border-rose-300 text-rose-950 rounded-2xl p-3.5 text-sm shadow-sm"
+                      className="bg-red-50 border border-red-300 text-red-950 rounded-xl p-3.5 text-sm shadow-sm"
                     >
                       <p className="font-bold flex items-center gap-1.5 mb-1 text-rose-800">
                         <AlertTriangle className="w-4 h-4 text-rose-600" />
@@ -215,10 +221,10 @@ export function PatientChannel({
                 return (
                   <div key={msg.id} className={`flex ${isPatient ? "justify-end" : "justify-start"}`}>
                     <div
-                      className={`max-w-[86%] rounded-2xl px-3.5 py-2.5 text-sm shadow-xs ${
+                      className={`max-w-[85%] rounded-xl px-3 py-2 text-sm shadow-[0_1px_0.5px_rgba(11,20,26,0.13)] ${
                         isPatient
-                          ? "bg-[#d9fdd3] text-slate-900 rounded-br-sm border border-emerald-200"
-                          : "bg-white text-slate-800 border border-slate-200 rounded-bl-sm"
+                          ? "bg-[#d9fdd3] text-ink rounded-tr-sm"
+                          : "bg-white text-ink rounded-tl-sm"
                       }`}
                     >
                       {msg.attachmentImageUrl ? (
@@ -256,7 +262,7 @@ export function PatientChannel({
 
               {/* RF13 & RF14: Plano Pós-Consulta e Check-in */}
               {patient.planoPosConsulta.enviado && (
-                <div className="bg-white border-2 border-emerald-400 rounded-2xl p-4 space-y-3 shadow-sm">
+                <div className="bg-white rounded-xl p-4 space-y-3 shadow-sm">
                   <div className="flex items-center gap-2 text-emerald-900 font-bold text-sm">
                     <HeartPulse className="w-5 h-5 text-emerald-600" />
                     Seu Plano de Cuidado (em linguagem simples)
@@ -336,12 +342,14 @@ export function PatientChannel({
             </div>
 
             {/* Atalhos rápidos para demonstração (cenários do 2.pdf) */}
-            <div className="px-3.5 py-2 bg-slate-50 border-t border-slate-200 flex flex-wrap gap-1.5">
-              <span className="text-[11px] font-semibold text-slate-500 self-center mr-1">Demo:</span>
+            <div className="px-3 py-2 bg-[#f0f2f5] flex flex-wrap gap-1.5">
+              <span className="text-[11px] font-semibold text-muted self-center mr-1">Atalhos da demo:</span>
               <button
                 type="button"
-                onClick={() => onUploadExam(patient.id, "laudo_dona_maria_ficticio.jpg", "/laudo-dona-maria.jpg")}
-                className="text-[11px] px-2.5 py-1 rounded-full bg-white border border-slate-300 hover:bg-teal-50 text-slate-700 font-medium cursor-pointer"
+                onClick={sendDemoPhoto}
+                disabled={busy || patient.id !== "dona-maria"}
+                title="Laudo fictício da Dona Maria"
+                className="text-[11px] px-2.5 py-1 rounded-full bg-white border border-slate-300 hover:bg-teal-50 text-slate-700 font-medium cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 📷 Foto laudo (Cr 1,90)
               </button>
@@ -371,11 +379,13 @@ export function PatientChannel({
               </button>
             </div>
 
+            {busy && <p className="px-4 py-1 bg-slate-50 text-[11px] text-slate-500">Processando…</p>}
+
             {/* Campo de entrada */}
-            <form onSubmit={handleSubmit} className="p-3 bg-white border-t border-slate-200 flex items-center gap-2">
+            <form onSubmit={handleSubmit} className="px-3 pb-4 pt-2 bg-[#f0f2f5] flex items-center gap-2">
               <label
                 title="Enviar foto de exame"
-                className="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer shrink-0"
+                className="p-2.5 rounded-full text-muted hover:bg-white cursor-pointer shrink-0"
               >
                 <Camera className="w-5 h-5" />
                 <input type="file" accept="image/*,.pdf" onChange={handleFileChange} className="hidden" />
@@ -386,12 +396,13 @@ export function PatientChannel({
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
                 placeholder="Digite sua mensagem para a UBS..."
-                className="flex-1 px-4 py-2.5 rounded-xl bg-slate-100 text-sm text-slate-900 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-teal-600"
+                className="flex-1 px-4 py-2.5 rounded-full bg-white text-sm text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-[#008069]/40"
               />
 
               <button
                 type="submit"
-                className="p-2.5 rounded-xl bg-[#075E54] hover:bg-teal-800 text-white shrink-0 cursor-pointer"
+                disabled={busy}
+                className="p-2.5 rounded-full bg-[#008069] hover:bg-[#006e5a] disabled:opacity-50 text-white shrink-0 cursor-pointer"
                 aria-label="Enviar mensagem"
               >
                 <Send className="w-5 h-5" />

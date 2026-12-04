@@ -28,30 +28,31 @@ export interface ClinicalData {
   pas: number; // Pressão arterial sistólica (mmHg)
   pad: number; // Pressão arterial diastólica (mmHg)
   imc: number;
-  hba1c?: number;
+  hba1c?: number | null;
   tabagista?: "nao" | "ex-tabagista" | "leve" | "ativo";
   comorbidadesExtras?: string[];
-  mesesSemCreatinina: number;
-  creatininaAnterior?: PreviousCreatinine;
-  usoAine?: string; // Ex.: Ibuprofeno 600 mg por conta própria
+  mesesSemCreatinina: number | null; // null = sem creatinina registrada
+  creatininaAnterior?: PreviousCreatinine | null;
+  usoAine?: string | null; // Ex.: Ibuprofeno 600 mg por conta própria
 }
 
 export interface LabExamUpload {
   id: string;
   nomeArquivo: string;
-  imageUrl?: string;
-  dataExame: string;
-  creatininaExtraida: number;
-  ureiaMgDl?: number;
-  potassioMEqL?: number;
-  glicemiaJejumMgDl?: number;
-  hba1cPct?: number;
-  racMgG?: number;
+  imageUrl?: string | null;
+  dataExame: string; // dd/mm/aaaa ou "não identificada"
+  creatininaExtraida: number | null; // null = leitura falhou, o profissional digita
+  ureiaMgDl?: number | null;
+  potassioMEqL?: number | null;
+  glicemiaJejumMgDl?: number | null;
+  hba1cPct?: number | null;
+  racMgG?: number | null;
   unidade: string;
   laboratorioFicticio: string;
-  ubsSolicitante?: string;
+  ubsSolicitante?: string | null;
   confirmadoPorProfissional: boolean;
-  confirmadoEm?: string;
+  confirmadoEm?: string | null;
+  fonteExtracao: string;
 }
 
 export interface ChatMessage {
@@ -127,6 +128,7 @@ export interface PatientCase {
   condutaEditada: string;
   soap: SoapSummary;
   planoPosConsulta: PostConsultPlan;
+  avaliacao: EvaluationResult;
 }
 
 export interface EvaluationResult {
@@ -146,6 +148,20 @@ export interface EvaluationResult {
   lacunaRastreio: boolean;
   redFlagAtivo: RedFlagDetection | null;
   motivoPrincipalFila: string;
+  motivos: string[];
+  fatoresRegistrados: string[];
+  pendencias: string[];
+  avisos: string[];
+}
+
+export type PlanContent = Pick<PostConsultPlan, "resumoSimples" | "lembretes" | "sinaisAlerta">;
+
+export interface HealthStatus {
+  status: string;
+  versoes: { modelo: string; regras: string };
+  llm: "online" | "offline";
+  whatsapp: string; // DESLIGADO, WORKING, SCAN_QR_CODE...
+  acessoProtegido: boolean;
 }
 
 export interface AuditEvent {
