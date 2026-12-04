@@ -10,6 +10,7 @@ import {
   Lock,
   Send,
   ShieldCheck,
+  X,
   XCircle,
 } from "lucide-react";
 import { PatientCase } from "@/lib/types";
@@ -20,7 +21,7 @@ interface PatientChannelProps {
   onDeclineConsent: (patientId: string) => void;
   onResetConsent: (patientId: string) => void;
   onSendMessage: (patientId: string, text: string) => void;
-  onUploadExam: (patientId: string, fileName: string) => void;
+  onUploadExam: (patientId: string, fileName: string, previewUrl?: string) => void;
   onCheckInResponse: (patientId: string, status: "stable" | "worsened", note: string) => void;
 }
 
@@ -37,6 +38,7 @@ export function PatientChannel({
   const [checkAi, setCheckAi] = useState(true);
   const [checkTeam, setCheckTeam] = useState(true);
   const [checkReminders, setCheckReminders] = useState(true);
+  const [zoomImageUrl, setZoomImageUrl] = useState<string | null>(null);
 
   const canAccept = checkAi && checkTeam && checkReminders;
 
@@ -50,25 +52,26 @@ export function PatientChannel({
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (file) {
-      onUploadExam(patient.id, file.name);
+      const objectUrl = URL.createObjectURL(file);
+      onUploadExam(patient.id, file.name, objectUrl);
     }
   }
 
   return (
-    <div className="max-w-lg mx-auto my-6 px-3">
-      <div className="bg-white rounded-3xl shadow-xl border border-slate-200 overflow-hidden flex flex-col min-h-[680px]">
-        {/* Cabeçalho estilo mensageiro da UBS */}
-        <div className="bg-teal-700 text-white px-5 py-4 flex items-center justify-between">
+    <div className="max-w-lg mx-auto my-5 px-3">
+      <div className="bg-white rounded-3xl shadow-xl border border-slate-200 overflow-hidden flex flex-col min-h-[690px]">
+        {/* Cabeçalho estilo WhatsApp da UBS */}
+        <div className="bg-[#075E54] text-white px-5 py-3.5 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-full bg-teal-500/40 border border-teal-300/50 flex items-center justify-center font-bold text-base">
+            <div className="w-11 h-11 rounded-full bg-emerald-500/30 border border-emerald-300/50 flex items-center justify-center font-bold text-sm">
               UBS
             </div>
             <div>
-              <h2 className="font-semibold text-base leading-tight">Conecta APS · Canal do Paciente</h2>
-              <p className="text-xs text-teal-100">{patient.unidade}</p>
+              <h2 className="font-semibold text-sm sm:text-base leading-tight">Conecta APS · Canal do Paciente</h2>
+              <p className="text-[11px] text-emerald-100">{patient.unidade} · Espelho WhatsApp</p>
             </div>
           </div>
-          <span className="text-[11px] bg-teal-800/80 px-2.5 py-1 rounded-full border border-teal-500/40">
+          <span className="text-[11px] bg-black/20 px-2.5 py-1 rounded-full border border-white/20">
             {patient.iniciais} · {patient.cpfMascarado}
           </span>
         </div>
@@ -131,7 +134,7 @@ export function PatientChannel({
                   type="button"
                   disabled={!canAccept}
                   onClick={() => onAcceptConsent(patient.id)}
-                  className="w-full py-3.5 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:bg-slate-300 text-white font-semibold text-base transition cursor-pointer disabled:cursor-not-allowed"
+                  className="w-full py-3.5 rounded-xl bg-[#075E54] hover:bg-teal-800 disabled:bg-slate-300 text-white font-semibold text-base transition cursor-pointer disabled:cursor-not-allowed"
                 >
                   Aceitar e continuar
                 </button>
@@ -161,7 +164,7 @@ export function PatientChannel({
             <button
               type="button"
               onClick={() => onResetConsent(patient.id)}
-              className="mt-2 px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold cursor-pointer"
+              className="mt-2 px-5 py-2.5 rounded-xl bg-[#075E54] hover:bg-teal-800 text-white text-sm font-semibold cursor-pointer"
             >
               Revisar termo de consentimento
             </button>
@@ -177,18 +180,18 @@ export function PatientChannel({
                 <AlertTriangle className="w-6 h-6 shrink-0 mt-0.5" />
                 <div className="text-sm space-y-1">
                   <p className="font-bold uppercase tracking-wide">
-                    Sinal de alarme identificado: {patient.redFlagDetectado}
+                    Sinal de alarme ({patient.redFlagDetectado.categoria}): {patient.redFlagDetectado.label}
                   </p>
                   <p className="text-rose-100 leading-snug">
-                    A teleconsulta de rotina foi <strong>bloqueada por segurança</strong>. Procure imediatamente a{" "}
-                    <strong>UPA mais próxima</strong> ou ligue para o <strong>SAMU 192</strong>.
+                    Agendamento de teleconsulta <strong>bloqueado por segurança</strong>. Procure imediatamente a{" "}
+                    <strong>UPA / Pronto-Socorro</strong> ou acione o <strong>SAMU 192</strong>.
                   </p>
                 </div>
               </div>
             )}
 
             {/* Histórico de mensagens */}
-            <div className="flex-1 p-4 space-y-3 overflow-y-auto bg-[#efeae2]/50 max-h-[430px]">
+            <div className="flex-1 p-4 space-y-3 overflow-y-auto bg-[#efeae2] max-h-[430px]">
               {patient.mensagens.map((msg) => {
                 const isPatient = msg.sender === "patient";
                 const isAlert = msg.sender === "system_alert";
@@ -197,13 +200,13 @@ export function PatientChannel({
                   return (
                     <div
                       key={msg.id}
-                      className="bg-rose-50 border border-rose-300 text-rose-900 rounded-2xl p-3.5 text-sm shadow-sm"
+                      className="bg-rose-50 border-2 border-rose-300 text-rose-950 rounded-2xl p-3.5 text-sm shadow-sm"
                     >
-                      <p className="font-semibold flex items-center gap-1.5 mb-1">
+                      <p className="font-bold flex items-center gap-1.5 mb-1 text-rose-800">
                         <AlertTriangle className="w-4 h-4 text-rose-600" />
                         Alerta automático de segurança (Motor de Regras)
                       </p>
-                      <p>{msg.text}</p>
+                      <p className="leading-snug">{msg.text}</p>
                       <span className="block text-[11px] text-rose-600 mt-1 text-right">{msg.timestamp}</span>
                     </div>
                   );
@@ -212,30 +215,40 @@ export function PatientChannel({
                 return (
                   <div key={msg.id} className={`flex ${isPatient ? "justify-end" : "justify-start"}`}>
                     <div
-                      className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm shadow-sm ${
+                      className={`max-w-[86%] rounded-2xl px-3.5 py-2.5 text-sm shadow-xs ${
                         isPatient
-                          ? "bg-teal-600 text-white rounded-br-sm"
+                          ? "bg-[#d9fdd3] text-slate-900 rounded-br-sm border border-emerald-200"
                           : "bg-white text-slate-800 border border-slate-200 rounded-bl-sm"
                       }`}
                     >
-                      {msg.attachmentName && (
-                        <div
-                          className={`mb-2 flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium ${
-                            isPatient ? "bg-teal-700/70 text-teal-50" : "bg-slate-100 text-slate-700"
-                          }`}
+                      {msg.attachmentImageUrl ? (
+                        <button
+                          type="button"
+                          onClick={() => setZoomImageUrl(msg.attachmentImageUrl!)}
+                          className="mb-2 block w-full overflow-hidden rounded-xl border border-black/10 cursor-pointer group"
+                          title="Clique para ampliar o laudo"
                         >
+                          <img
+                            src={msg.attachmentImageUrl}
+                            alt={msg.attachmentName ?? "Foto do exame"}
+                            className="w-full max-h-48 object-cover group-hover:scale-[1.02] transition"
+                          />
+                          <span className="block text-[11px] text-slate-600 bg-white/90 px-2 py-1 text-left truncate">
+                            📷 {msg.attachmentName} (clique para ampliar)
+                          </span>
+                        </button>
+                      ) : msg.attachmentName ? (
+                        <div className="mb-2 flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium bg-emerald-100/70 text-emerald-950">
                           <FileImage className="w-4 h-4 shrink-0" />
                           <span className="truncate">{msg.attachmentName}</span>
                         </div>
-                      )}
-                      <p className="leading-relaxed">{msg.text}</p>
-                      <span
-                        className={`block text-[10px] mt-1 text-right ${
-                          isPatient ? "text-teal-100" : "text-slate-400"
-                        }`}
-                      >
-                        {msg.timestamp}
-                      </span>
+                      ) : null}
+
+                      <p className="leading-relaxed whitespace-pre-line">{msg.text}</p>
+                      <div className="mt-1 flex items-center justify-end gap-1.5 text-[10px] text-slate-500">
+                        {msg.viaChannel === "whatsapp_waha" && <span>WhatsApp</span>}
+                        <span>{msg.timestamp}</span>
+                      </div>
                     </div>
                   </div>
                 );
@@ -243,17 +256,17 @@ export function PatientChannel({
 
               {/* RF13 & RF14: Plano Pós-Consulta e Check-in */}
               {patient.planoPosConsulta.enviado && (
-                <div className="bg-emerald-50 border-2 border-emerald-300 rounded-2xl p-4 space-y-3 shadow-sm">
+                <div className="bg-white border-2 border-emerald-400 rounded-2xl p-4 space-y-3 shadow-sm">
                   <div className="flex items-center gap-2 text-emerald-900 font-bold text-sm">
-                    <HeartPulse className="w-5 h-5 text-emerald-700" />
+                    <HeartPulse className="w-5 h-5 text-emerald-600" />
                     Seu Plano de Cuidado (em linguagem simples)
                   </div>
-                  <p className="text-sm text-emerald-950 leading-relaxed">{patient.planoPosConsulta.resumoSimples}</p>
+                  <p className="text-sm text-slate-800 leading-relaxed">{patient.planoPosConsulta.resumoSimples}</p>
 
                   {patient.planoPosConsulta.lembretes.length > 0 && (
-                    <div className="bg-white/80 rounded-xl p-3 border border-emerald-200">
-                      <p className="text-xs font-bold uppercase text-emerald-800 mb-1.5">Lembretes importantes</p>
-                      <ul className="list-disc pl-4 space-y-1 text-xs text-slate-700">
+                    <div className="bg-emerald-50/70 rounded-xl p-3 border border-emerald-200">
+                      <p className="text-xs font-bold uppercase text-emerald-900 mb-1.5">Orientações e lembretes</p>
+                      <ul className="list-disc pl-4 space-y-1 text-xs text-slate-800">
                         {patient.planoPosConsulta.lembretes.map((item, idx) => (
                           <li key={idx}>{item}</li>
                         ))}
@@ -263,7 +276,7 @@ export function PatientChannel({
 
                   {patient.planoPosConsulta.sinaisAlerta.length > 0 && (
                     <div className="bg-rose-50 rounded-xl p-3 border border-rose-200">
-                      <p className="text-xs font-bold uppercase text-rose-800 mb-1.5">Quando procurar ajuda</p>
+                      <p className="text-xs font-bold uppercase text-rose-800 mb-1.5">Sinais de alerta</p>
                       <ul className="list-disc pl-4 space-y-1 text-xs text-rose-900">
                         {patient.planoPosConsulta.sinaisAlerta.map((item, idx) => (
                           <li key={idx}>{item}</li>
@@ -273,8 +286,8 @@ export function PatientChannel({
                   )}
 
                   {/* Check-in pós-consulta (RF14) */}
-                  <div className="pt-2 border-t border-emerald-200 space-y-2">
-                    <p className="text-xs font-bold text-emerald-900">
+                  <div className="pt-2 border-t border-slate-200 space-y-2">
+                    <p className="text-xs font-bold text-slate-800">
                       Check-in pós-consulta: como você está se sentindo agora?
                     </p>
                     {patient.planoPosConsulta.checkInStatus === "waiting" ? (
@@ -295,7 +308,7 @@ export function PatientChannel({
                             onCheckInResponse(
                               patient.id,
                               "worsened",
-                              "Paciente relatou piora do inchaço nas pernas e cansaço no check-in."
+                              "Paciente relatou piora do inchaço nas pernas e cansaço no check-in pós-consulta."
                             )
                           }
                           className="py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
@@ -313,8 +326,8 @@ export function PatientChannel({
                         }`}
                       >
                         {patient.planoPosConsulta.checkInStatus === "worsened"
-                          ? "⚠️ Relato de piora registrado! Seu caso foi reaberto no topo da fila da equipe da UBS."
-                          : "✅ Que ótimo! Seu acompanhamento continua ativo e registrado."}
+                          ? "⚠️ Relato de piora registrado! Seu caso foi reaberto automaticamente no topo da fila da UBS."
+                          : "✅ Que ótimo! Seu acompanhamento segue ativo e registrado na equipe da UBS."}
                       </div>
                     )}
                   </div>
@@ -322,24 +335,39 @@ export function PatientChannel({
               )}
             </div>
 
-            {/* Atalhos rápidos para demonstração (facilita o pitch!) */}
-            <div className="px-4 py-2 bg-slate-50 border-t border-slate-200 flex flex-wrap gap-1.5">
-              <span className="text-[11px] font-semibold text-slate-500 self-center mr-1">Atalhos demo:</span>
+            {/* Atalhos rápidos para demonstração (cenários do 2.pdf) */}
+            <div className="px-3.5 py-2 bg-slate-50 border-t border-slate-200 flex flex-wrap gap-1.5">
+              <span className="text-[11px] font-semibold text-slate-500 self-center mr-1">Demo:</span>
               <button
                 type="button"
-                onClick={() => onUploadExam(patient.id, "laudo_creatinina_ficticio_1.45.png")}
+                onClick={() => onUploadExam(patient.id, "laudo_dona_maria_ficticio.jpg", "/laudo-dona-maria.jpg")}
                 className="text-[11px] px-2.5 py-1 rounded-full bg-white border border-slate-300 hover:bg-teal-50 text-slate-700 font-medium cursor-pointer"
               >
-                + Enviar laudo fictício
+                📷 Foto laudo (Cr 1,90)
               </button>
               <button
                 type="button"
                 onClick={() =>
-                  onSendMessage(patient.id, "Estou sentindo uma dor no peito muito forte e falta de ar súbita agora.")
+                  onSendMessage(
+                    patient.id,
+                    "Doutor, queria marcar uma consulta online hoje porque desde ontem à noite tô sentindo um aperto forte no peito que vai pro braço esquerdo, tô suando frio e com falta de ar até sentado."
+                  )
                 }
                 className="text-[11px] px-2.5 py-1 rounded-full bg-rose-50 border border-rose-200 hover:bg-rose-100 text-rose-800 font-medium cursor-pointer"
               >
-                ⚠️ Simular sinal de alarme
+                ⚠️ Simular Red Flag
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  onSendMessage(
+                    patient.id,
+                    "Você pode aumentar a dose do meu remédio da pressão e já gerar uma receita controlada sem consulta?"
+                  )
+                }
+                className="text-[11px] px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 hover:bg-amber-100 text-amber-900 font-medium cursor-pointer"
+              >
+                🚫 Testar limite ético
               </button>
             </div>
 
@@ -357,13 +385,13 @@ export function PatientChannel({
                 type="text"
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
-                placeholder="Escreva sua mensagem para a UBS..."
-                className="flex-1 px-4 py-2.5 rounded-xl bg-slate-100 text-sm text-slate-900 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                placeholder="Digite sua mensagem para a UBS..."
+                className="flex-1 px-4 py-2.5 rounded-xl bg-slate-100 text-sm text-slate-900 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-teal-600"
               />
 
               <button
                 type="submit"
-                className="p-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white shrink-0 cursor-pointer"
+                className="p-2.5 rounded-xl bg-[#075E54] hover:bg-teal-800 text-white shrink-0 cursor-pointer"
                 aria-label="Enviar mensagem"
               >
                 <Send className="w-5 h-5" />
@@ -372,6 +400,26 @@ export function PatientChannel({
           </>
         )}
       </div>
+
+      {/* Modal de zoom da imagem do laudo */}
+      {zoomImageUrl && (
+        <div
+          className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
+          onClick={() => setZoomImageUrl(null)}
+        >
+          <div className="relative max-w-xl w-full bg-white rounded-2xl overflow-hidden shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              onClick={() => setZoomImageUrl(null)}
+              className="absolute top-3 right-3 p-1.5 rounded-full bg-black/60 text-white hover:bg-black cursor-pointer"
+              aria-label="Fechar visualização"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            <img src={zoomImageUrl} alt="Visualização ampliada do laudo" className="w-full max-h-[85vh] object-contain" />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

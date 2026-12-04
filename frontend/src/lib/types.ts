@@ -1,5 +1,7 @@
 export type PriorityBand = "URGENCIA" | "ALTA" | "MEDIA" | "BAIXA";
 
+export type KDIGOStage = "G1" | "G2" | "G3a" | "G3b" | "G4" | "G5";
+
 export type ConsentStatus = "pending" | "accepted" | "declined";
 
 export type ReferralType =
@@ -9,6 +11,12 @@ export type ReferralType =
   | "ROTINA_UBS";
 
 export type DecisionAction = "pending" | "approved" | "edited" | "rejected";
+
+export interface PreviousCreatinine {
+  valorMgDl: number;
+  mesesAtras: number;
+  dataLabel: string;
+}
 
 export interface ClinicalData {
   idade: number;
@@ -21,16 +29,27 @@ export interface ClinicalData {
   pad: number; // Pressão arterial diastólica (mmHg)
   imc: number;
   hba1c?: number;
+  tabagista?: "nao" | "ex-tabagista" | "leve" | "ativo";
+  comorbidadesExtras?: string[];
   mesesSemCreatinina: number;
+  creatininaAnterior?: PreviousCreatinine;
+  usoAine?: string; // Ex.: Ibuprofeno 600 mg por conta própria
 }
 
 export interface LabExamUpload {
   id: string;
   nomeArquivo: string;
+  imageUrl?: string;
   dataExame: string;
   creatininaExtraida: number;
+  ureiaMgDl?: number;
+  potassioMEqL?: number;
+  glicemiaJejumMgDl?: number;
+  hba1cPct?: number;
+  racMgG?: number;
   unidade: string;
   laboratorioFicticio: string;
+  ubsSolicitante?: string;
   confirmadoPorProfissional: boolean;
   confirmadoEm?: string;
 }
@@ -41,6 +60,8 @@ export interface ChatMessage {
   text: string;
   timestamp: string;
   attachmentName?: string;
+  attachmentImageUrl?: string;
+  viaChannel?: "web" | "whatsapp_waha";
 }
 
 export interface FactorWeight {
@@ -48,9 +69,23 @@ export interface FactorWeight {
   impacto: "alto" | "medio" | "baixo";
 }
 
+export interface PharmacologicalAlert {
+  id: string;
+  medicamento: string;
+  severidade: "critico" | "alto";
+  titulo: string;
+  descricao: string;
+}
+
+export interface RedFlagDetection {
+  code: string;
+  label: string;
+  categoria: "Cardiovascular" | "Respiratório" | "Neurológico" | "Renal/Metabólico";
+}
+
 export interface SoapItem {
   texto: string;
-  origem: "Chat do paciente" | "Exame confirmado" | "Histórico sintético" | "Motor de regras";
+  origem: "Chat / WhatsApp" | "Exame confirmado" | "Histórico PEC (sintético)" | "Motor de regras";
 }
 
 export interface SoapSummary {
@@ -73,6 +108,7 @@ export interface PostConsultPlan {
 export interface PatientCase {
   id: string;
   nomeFicticio: string;
+  perfilSocial: string;
   iniciais: string;
   cpfMascarado: string;
   unidade: string;
@@ -82,10 +118,11 @@ export interface PatientCase {
   queixaPrincipal: string;
   examePendente?: LabExamUpload;
   mensagens: ChatMessage[];
-  redFlagDetectado: string | null;
+  redFlagDetectado: RedFlagDetection | null;
   reabertoPorCheckIn: boolean;
   sugestaoEncaminhamento: ReferralType;
   justificativaEncaminhamento: string;
+  examesSugeridos?: string[];
   decisaoProfissional: DecisionAction;
   condutaEditada: string;
   soap: SoapSummary;
@@ -97,9 +134,17 @@ export interface EvaluationResult {
   faixaMl: "ALTA" | "MEDIA" | "BAIXA";
   topFatoresMl: FactorWeight[];
   tfgCkdEpi: number | null;
+  estagioKdigo: KDIGOStage | null;
+  tfgAnterior: number | null;
+  estagioAnterior: KDIGOStage | null;
+  quedaAnualTfg: number | null;
+  progressaoRapida: boolean;
+  cronicidadeConfirmada: boolean;
+  criterioNefrologia: boolean;
   alertaTfg: string | null;
+  alertasFarmacologicos: PharmacologicalAlert[];
   lacunaRastreio: boolean;
-  redFlagAtivo: string | null;
+  redFlagAtivo: RedFlagDetection | null;
   motivoPrincipalFila: string;
 }
 
@@ -110,5 +155,6 @@ export interface AuditEvent {
   ator: "Paciente" | "Profissional" | "IA · ML Tabular" | "IA · Motor de Regras" | "IA · LLM";
   acao: string;
   detalhe: string;
+  ruleCode?: string;
   severidade: "info" | "warning" | "critical" | "success";
 }
