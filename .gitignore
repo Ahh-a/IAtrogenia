@@ -31,3 +31,10 @@ Thumbs.db
 *.db
 *.sqlite
 *.sqlite3
+
+# Backend: dados gerados em execução
+backend/data/uploads/
+backend/data/llm_cache/
+# base pública de treino fica fora do repositório (RNF02)
+backend/ml/*.csv
+deploy/.env

@@ -1,0 +1,14 @@
+{
+  "extract_lab:0eca68791dee025c2e19ccabf521205c5bb754265e008aa711538ee7ac28339b": {
+    "legivel": true,
+    "creatinina_mg_dl": 1.9,
+    "creatinina_unidade": "mg/dL",
+    "data_coleta": "2026-10-18",
+    "ureia_mg_dl": 74,
+    "potassio_meq_l": 5.3,
+    "glicemia_jejum_mg_dl": 188,
+    "hba1c_pct": 8.6,
+    "rac_mg_g": null,
+    "laboratorio": "Laboratório Escola Fictício"
+  }
+}

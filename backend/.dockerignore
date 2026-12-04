@@ -1,0 +1,8 @@
+.venv
+.env
+tests
+data/uploads
+data/llm_cache
+*.db
+**/__pycache__
+docker-compose.waha.yml

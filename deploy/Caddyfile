@@ -1,0 +1,14 @@
+{$API_DOMAIN} {
+	encode gzip
+	request_body {
+		max_size 10MB
+	}
+	# o webhook do WAHA é interno; de fora não há por que chamá-lo
+	@webhook path /webhooks/*
+	respond @webhook 404
+	reverse_proxy api:8000
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+}

@@ -1,12 +1,89 @@
 @import "tailwindcss";
 
-:root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+/*
+ * Sistema visual inspirado no PEC (e-SUS APS), sem reproduzir marca oficial (RNF08):
+ * azul institucional, fundo cinza-claro, cartões brancos com cabeçalho e abas sublinhadas.
+ */
+@theme {
+  --font-sans: var(--font-plex), ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+
+  --color-brand-50: #eef5fd;
+  --color-brand-100: #d6e7fb;
+  --color-brand-200: #a9cdf6;
+  --color-brand-500: #1f7fe0;
+  --color-brand-600: #0069d0;
+  --color-brand-700: #0055a8;
+  --color-brand-800: #00448a;
+  --color-brand-900: #0b2d57;
+
+  --color-ink: #24252e;
+  --color-muted: #5e6170;
+  --color-line: #d8dae3;
+  --color-canvas: #f0f1f5;
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-inter), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+@layer base {
+  body {
+    @apply bg-canvas text-ink antialiased;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-brand-600;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-xl border border-line bg-white shadow-[0_1px_2px_rgba(16,24,40,0.05)];
+  }
+  .card-header {
+    @apply flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3;
+  }
+  .card-title {
+    @apply flex items-center gap-2 text-sm font-semibold text-ink;
+  }
+  .eyebrow {
+    @apply text-[11px] font-semibold uppercase tracking-wider text-muted;
+  }
+
+  .btn {
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-45;
+  }
+  .btn-primary {
+    @apply bg-brand-600 text-white hover:bg-brand-700;
+  }
+  .btn-secondary {
+    @apply border border-brand-600 bg-white text-brand-700 hover:bg-brand-50;
+  }
+  .btn-ghost {
+    @apply border border-line bg-white text-ink hover:bg-canvas;
+  }
+  .btn-success {
+    @apply bg-emerald-600 text-white hover:bg-emerald-700;
+  }
+  .btn-danger {
+    @apply border border-red-300 bg-white text-red-700 hover:bg-red-50;
+  }
+  .btn-icon {
+    @apply inline-flex cursor-pointer items-center justify-center rounded-lg border border-line bg-white p-2 text-muted transition hover:bg-canvas hover:text-ink disabled:cursor-not-allowed disabled:opacity-40;
+  }
+
+  .input {
+    @apply w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink placeholder:text-muted/70 focus:border-brand-600 focus:ring-2 focus:ring-brand-100 focus:outline-none;
+  }
+  .label {
+    @apply text-xs font-semibold text-muted;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap;
+  }
+  .tab {
+    @apply -mb-px inline-flex cursor-pointer items-center gap-1.5 border-b-2 border-transparent px-3 py-2.5 text-sm font-semibold text-muted transition hover:text-ink;
+  }
+  .tab-active {
+    @apply border-brand-600 text-brand-700;
+  }
+  .callout {
+    @apply rounded-lg border-l-4 px-4 py-3 text-sm;
+  }
 }

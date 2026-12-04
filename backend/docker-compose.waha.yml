@@ -1,0 +1,41 @@
+# Ambiente local completo com WhatsApp: API + WAHA, na mesma rede interna do Docker.
+# Na pasta backend/, com o .env preenchido:
+#   docker compose -f docker-compose.waha.yml up -d --build
+# Painel do WAHA: http://localhost:3001/dashboard (usuário admin). O front roda fora, com npm run dev.
+# As portas ficam presas a 127.0.0.1: nada é exposto na rede local.
+services:
+  api:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      WAHA_ENABLED: "true"
+      WAHA_URL: http://waha:3000
+      ALLOWED_HOSTS: localhost,127.0.0.1,api
+      PUBLIC_BASE_URL: http://127.0.0.1:8000
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - api_data:/var/lib/conecta
+
+  waha:
+    image: devlikeapro/waha:latest
+    restart: unless-stopped
+    environment:
+      WAHA_API_KEY: ${WAHA_API_KEY:?defina no .env}
+      WAHA_DASHBOARD_USERNAME: admin
+      WAHA_DASHBOARD_PASSWORD: ${WAHA_DASHBOARD_PASSWORD:?defina no .env}
+      WHATSAPP_SWAGGER_ENABLED: "false"
+      WHATSAPP_HOOK_URL: http://api:8000/webhooks/waha
+      WHATSAPP_HOOK_EVENTS: message
+      WHATSAPP_HOOK_HMAC_KEY: ${WAHA_HMAC_KEY:?defina no .env}
+      WAHA_BASE_URL: http://waha:3000
+      WAHA_EVENTS_DOWNLOAD_MEDIA_MIMETYPES: image/jpeg,image/png,image/webp,application/pdf
+    ports:
+      - "127.0.0.1:3001:3000"
+    volumes:
+      - waha_sessions:/app/.sessions
+
+volumes:
+  api_data:
+  waha_sessions:

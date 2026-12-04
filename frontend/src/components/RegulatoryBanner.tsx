@@ -6,7 +6,7 @@ export function RegulatoryBanner() {
   return (
     <div
       role="status"
-      className="w-full bg-amber-50 border-b border-amber-200 px-4 py-2 text-xs sm:text-sm text-amber-950 flex items-center justify-center gap-2"
+      className="w-full bg-amber-50 border-b border-amber-200 px-4 py-1.5 text-xs text-amber-950 flex items-center justify-center gap-2"
     >
       <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0" />
       <p className="text-center font-medium">
